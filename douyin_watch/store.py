@@ -8,9 +8,10 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import aiosqlite
 
@@ -43,8 +44,28 @@ def make_content_hash(author: str, desc: str) -> str:
     return hashlib.sha256(payload).hexdigest()[:24]
 
 
+def _local_tzinfo(tz_name: str = "Asia/Shanghai"):
+    """Resolve the configured tzinfo; fall back to a fixed UTC+8 when tzdata is unavailable.
+
+    Mirrors astrbot_plugin_video_watch's `_local_tzinfo` so both plugins bucket the
+    daily usage the same way. Daily budgets/counters are user-facing concepts and
+    must follow the local calendar day, not UTC.
+    """
+    cleaned = str(tz_name or "Asia/Shanghai").strip() or "Asia/Shanghai"
+    try:
+        return ZoneInfo(cleaned)
+    except Exception:
+        pass
+    if cleaned != "Asia/Shanghai":
+        try:
+            return ZoneInfo("Asia/Shanghai")
+        except Exception:
+            pass
+    return timezone(timedelta(hours=8))
+
+
 def _default_date_str() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return datetime.now(_local_tzinfo()).strftime("%Y-%m-%d")
 
 
 class WatchStore:
